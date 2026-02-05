@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shell Quote Helper</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Monaco', 'Consolas', 'Courier New', monospace;
+            margin: 0;
+            padding: 20px;
+            background: #fff;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        h1 {
+            font-size: 18px;
+            margin: 0 0 20px 0;
+            font-weight: normal;
+        }
+        
+        .examples {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .example-btn {
+            background: #f5f5f5;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            padding: 4px 8px;
+            margin: 2px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+        }
+        
+        .example-btn:hover {
+            background: #e8e8e8;
+        }
+        
+        .layer {
+            display: flex;
+            margin-bottom: 25px;
+            gap: 15px;
+        }
+        
+        .layer-label {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding-top: 10px;
+            min-width: 20px;
+        }
+        
+        .layer-content {
+            flex: 1;
+            min-height: 60px;
+        }
+        
+        .arg-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            background: #fafafa;
+            min-height: 60px;
+        }
+        
+        .arg-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 10px;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 3px;
+            border-bottom-width: 4px;
+        }
+        
+        .arg-input {
+            border: none;
+            background: transparent;
+            font-family: inherit;
+            font-size: 14px;
+            outline: none;
+            min-width: 40px;
+            max-width: 400px;
+            color: #333;
+        }
+        
+        .arg-remove {
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 0;
+            margin-left: 4px;
+        }
+        
+        .arg-remove:hover {
+            color: #e74c3c;
+        }
+        
+        .arg-insert {
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0 4px;
+        }
+        
+        .arg-insert:hover {
+            color: #2ecc71;
+        }
+        
+        .editable-text {
+            width: 100%;
+            font-family: inherit;
+            font-size: 14px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            background: white;
+            min-height: 60px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            color: #333;
+        }
+        
+        .editable-text:focus {
+            outline: none;
+            border-color: #666;
+        }
+        
+        .editable-text:empty:before {
+            content: attr(data-placeholder);
+            color: #999;
+        }
+        
+        .highlight {
+            color: #333 !important;
+            border-bottom: 3px solid;
+            padding-bottom: 1px;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 50px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .footer a {
+            color: #666;
+            text-decoration: none;
+        }
+        
+        .footer a:hover {
+            color: #333;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>shell quote helper</h1>
+    
+    <div class="examples">
+        <button class="example-btn" data-example="echo 'Hello World'">echo 'Hello World'</button>
+        <button class="example-btn" data-example='echo "Hello $USER"'>echo "Hello $USER"</button>
+        <button class="example-btn" data-example="find . -name '*.txt' -exec cat {} \;">find . -name '*.txt' -exec cat {} \;</button>
+        <button class="example-btn" data-example="awk '{print $1}' file.txt">awk '{print $1}' file.txt</button>
+        <button class="example-btn" data-example='grep "foo bar" file.txt'>grep "foo bar" file.txt</button>
+        <button class="example-btn" data-example="sed 's/a/b/g' < input.txt">sed 's/a/b/g' < input.txt</button>
+        <button class="example-btn" data-example="echo a\\ b">echo a\ b</button>
+    </div>
+    
+    <div class="layer">
+        <div class="layer-label">Parsed</div>
+        <div class="layer-content">
+            <div class="arg-container" id="arg-container"></div>
+        </div>
+    </div>
+    
+    <div class="layer">
+        <div class="layer-label">Shell</div>
+        <div class="layer-content">
+            <div class="editable-text" id="bash-display" contenteditable="true" spellcheck="false"></div>
+        </div>
+    </div>
+    
+    <div class="layer">
+        <div class="layer-label">SSH</div>
+        <div class="layer-content">
+            <div class="editable-text" id="ssh-display" contenteditable="true" spellcheck="false"></div>
+        </div>
+    </div>
+    
+    <div class="footer">
+        hosted with love on <a href="https://exe.dev/" target="_blank">exe.dev</a>
+    </div>
+    
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script>
+        // Color scheme from D3
+        const colorScheme = d3.schemeSet3;
+        
+        function getArgColor(index) {
+            return colorScheme[index % colorScheme.length];
+        }
+        
+        // Simple bash command parser
+        function parseBashCommand(cmd) {
+            const args = [];
+            let current = '';
+            let inSingleQuote = false;
+            let inDoubleQuote = false;
+            let escaped = false;
+            
+            for (let i = 0; i < cmd.length; i++) {
+                const char = cmd[i];
+                
+                if (escaped) {
+                    current += char;
+                    escaped = false;
+                    continue;
+                }
+                
+                if (char === '\\' && !inSingleQuote) {
+                    escaped = true;
+                    continue;
+                }
+                
+                if (char === "'" && !inDoubleQuote) {
+                    inSingleQuote = !inSingleQuote;
+                    continue;
+                }
+                
+                if (char === '"' && !inSingleQuote) {
+                    inDoubleQuote = !inDoubleQuote;
+                    continue;
+                }
+                
+                if ((char === ' ' || char === '\t' || char === '\n') && !inSingleQuote && !inDoubleQuote) {
+                    if (current) {
+                        args.push(current);
+                        current = '';
+                    }
+                    continue;
+                }
+                
+                // Special shell operators
+                if (!inSingleQuote && !inDoubleQuote && '|&;<>()'.includes(char)) {
+                    if (current) {
+                        args.push(current);
+                        current = '';
+                    }
+                    // Handle multi-char operators
+                    if ((char === '|' && cmd[i+1] === '|') || 
+                        (char === '&' && cmd[i+1] === '&') ||
+                        (char === '>' && cmd[i+1] === '>') ||
+                        (char === '<' && cmd[i+1] === '<')) {
+                        args.push(char + cmd[i+1]);
+                        i++;
+                    } else {
+                        args.push(char);
+                    }
+                    continue;
+                }
+                
+                current += char;
+            }
+            
+            if (current) {
+                args.push(current);
+            }
+            
+            return args;
+        }
+        
+        // Convert args array back to bash command
+        function argsToBash(args) {
+            return args.map(arg => {
+                if (/^[a-zA-Z0-9_\-\.\/=]+$/.test(arg)) {
+                    return arg;
+                }
+                if (/^[|&;<>()]+$/.test(arg)) {
+                    return arg;
+                }
+                if (!arg.includes("'")) {
+                    return "'" + arg + "'";
+                }
+                if (!arg.includes('"') && !arg.includes('$') && !arg.includes('`') && !arg.includes('\\')) {
+                    return '"' + arg + '"';
+                }
+                return "'" + arg.replace(/'/g, "'\\''") + "'";
+            }).join(' ');
+        }
+        
+        // Highlight bash command with colors
+        function highlightBash(args) {
+            const parts = [];
+            args.forEach((arg, index) => {
+                const color = getArgColor(index);
+                let quotedArg;
+                
+                if (/^[a-zA-Z0-9_\-\.\/=]+$/.test(arg)) {
+                    quotedArg = arg;
+                } else if (/^[|&;<>()]+$/.test(arg)) {
+                    quotedArg = arg;
+                } else if (!arg.includes("'")) {
+                    quotedArg = "'" + arg + "'";
+                } else if (!arg.includes('"') && !arg.includes('$') && !arg.includes('`') && !arg.includes('\\')) {
+                    quotedArg = '"' + arg + '"';
+                } else {
+                    quotedArg = "'" + arg.replace(/'/g, "'\\''") + "'";
+                }
+                
+                parts.push(`<span class="highlight" style="border-bottom-color: ${color}">${escapeHtml(quotedArg)}</span>`);
+            });
+            
+            return parts.join(' ');
+        }
+        
+        // Highlight SSH command with colors
+        function highlightSSH(args) {
+            const sshPrefix = "ssh user@host '";
+            const sshSuffix = "'";
+            
+            const parts = [];
+            args.forEach((arg, index) => {
+                const color = getArgColor(index);
+                let quotedArg;
+                
+                if (/^[a-zA-Z0-9_\-\.\/=]+$/.test(arg)) {
+                    quotedArg = arg;
+                } else if (/^[|&;<>()]+$/.test(arg)) {
+                    quotedArg = arg;
+                } else if (!arg.includes("'")) {
+                    quotedArg = "'" + arg + "'";
+                } else if (!arg.includes('"') && !arg.includes('$') && !arg.includes('`') && !arg.includes('\\')) {
+                    quotedArg = '"' + arg + '"';
+                } else {
+                    quotedArg = "'" + arg.replace(/'/g, "'\\''") + "'";
+                }
+                
+                const escaped = quotedArg.replace(/'/g, "'\\''");
+                parts.push(`<span class="highlight" style="border-bottom-color: ${color}">${escapeHtml(escaped)}</span>`);
+            });
+            
+            return sshPrefix + parts.join(' ') + sshSuffix;
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Convert bash command to SSH quoted version
+        function bashToSSH(bashCmd) {
+            return "ssh user@host '" + bashCmd.replace(/'/g, "'\\''") + "'";
+        }
+        
+        // Convert SSH command back to bash
+        function sshToBash(sshCmd) {
+            const match = sshCmd.match(/ssh\s+[^\s]+\s+'(.*)'/s);
+            if (match) {
+                return match[1].replace(/'\\(')+'/g, "'");
+            }
+            
+            const match2 = sshCmd.match(/ssh\s+[^\s]+\s+"(.*)"/s);
+            if (match2) {
+                return match2[1];
+            }
+            
+            const match3 = sshCmd.match(/ssh\s+[^\s]+\s+(.+)/s);
+            if (match3) {
+                return match3[1];
+            }
+            
+            return sshCmd;
+        }
+        
+        // State management
+        let updating = false;
+        let currentArgs = [];
+        
+        const bashDisplay = document.getElementById('bash-display');
+        const argContainer = document.getElementById('arg-container');
+        const sshDisplay = document.getElementById('ssh-display');
+        
+        // Get plain text from contenteditable
+        function getPlainText(element) {
+            return element.textContent || '';
+        }
+        
+        // Set HTML content and preserve cursor position
+        function setHTMLContent(element, html) {
+            const selection = window.getSelection();
+            const wasActive = document.activeElement === element;
+            let cursorOffset = 0;
+            
+            if (wasActive && selection.rangeCount > 0) {
+                const range = selection.getRangeAt(0);
+                cursorOffset = range.startOffset;
+                const preCaretRange = range.cloneRange();
+                preCaretRange.selectNodeContents(element);
+                preCaretRange.setEnd(range.startContainer, range.startOffset);
+                cursorOffset = preCaretRange.toString().length;
+            }
+            
+            element.innerHTML = html;
+            
+            if (wasActive) {
+                // Restore cursor position
+                const textNodes = [];
+                const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, null, false);
+                let node;
+                while (node = walker.nextNode()) {
+                    textNodes.push(node);
+                }
+                
+                let currentOffset = 0;
+                for (const textNode of textNodes) {
+                    const nodeLength = textNode.textContent.length;
+                    if (currentOffset + nodeLength >= cursorOffset) {
+                        const range = document.createRange();
+                        range.setStart(textNode, Math.min(cursorOffset - currentOffset, nodeLength));
+                        range.collapse(true);
+                        selection.removeAllRanges();
+                        selection.addRange(range);
+                        break;
+                    }
+                    currentOffset += nodeLength;
+                }
+            }
+        }
+        
+        // Update from bash input
+        function updateFromBash() {
+            if (updating) return;
+            updating = true;
+            
+            const bashCmd = getPlainText(bashDisplay);
+            currentArgs = parseBashCommand(bashCmd);
+            renderArgs();
+            setHTMLContent(bashDisplay, highlightBash(currentArgs));
+            setHTMLContent(sshDisplay, highlightSSH(currentArgs));
+            
+            updating = false;
+        }
+        
+        // Update from args
+        function updateFromArgs() {
+            if (updating) return;
+            updating = true;
+            
+            setHTMLContent(bashDisplay, highlightBash(currentArgs));
+            setHTMLContent(sshDisplay, highlightSSH(currentArgs));
+            
+            updating = false;
+        }
+        
+        // Update from SSH
+        function updateFromSSH() {
+            if (updating) return;
+            updating = true;
+            
+            const sshCmd = getPlainText(sshDisplay);
+            const bashCmd = sshToBash(sshCmd);
+            currentArgs = parseBashCommand(bashCmd);
+            renderArgs();
+            setHTMLContent(bashDisplay, highlightBash(currentArgs));
+            setHTMLContent(sshDisplay, highlightSSH(currentArgs));
+            
+            updating = false;
+        }
+        
+        // Render args as boxes
+        function renderArgs() {
+            argContainer.innerHTML = '';
+            
+            currentArgs.forEach((arg, index) => {
+                // Insert button before each arg
+                const insertBtn = document.createElement('button');
+                insertBtn.className = 'arg-insert';
+                insertBtn.textContent = '+';
+                insertBtn.title = 'Insert argument here';
+                insertBtn.addEventListener('click', () => {
+                    currentArgs.splice(index, 0, '');
+                    updateFromArgs();
+                    renderArgs();
+                    const inputs = argContainer.querySelectorAll('.arg-input');
+                    if (inputs[index]) {
+                        inputs[index].focus();
+                    }
+                });
+                argContainer.appendChild(insertBtn);
+                
+                // Arg box
+                const box = document.createElement('div');
+                box.className = 'arg-box';
+                const color = getArgColor(index);
+                box.style.borderBottomColor = color;
+                
+                const input = document.createElement('input');
+                input.className = 'arg-input';
+                input.value = arg;
+                input.style.width = `${Math.max(40, arg.length * 8 + 10)}px`;
+                
+                input.addEventListener('input', (e) => {
+                    currentArgs[index] = e.target.value;
+                    input.style.width = `${Math.max(40, e.target.value.length * 8 + 10)}px`;
+                    updateFromArgs();
+                    const activeIndex = index;
+                    renderArgs();
+                    const inputs = argContainer.querySelectorAll('.arg-input');
+                    if (inputs[activeIndex]) {
+                        inputs[activeIndex].focus();
+                    }
+                });
+                
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'arg-remove';
+                removeBtn.textContent = '✕';
+                removeBtn.title = 'Remove argument';
+                removeBtn.addEventListener('click', () => {
+                    currentArgs.splice(index, 1);
+                    updateFromArgs();
+                    renderArgs();
+                });
+                
+                box.appendChild(input);
+                box.appendChild(removeBtn);
+                argContainer.appendChild(box);
+            });
+            
+            // Final insert button
+            const insertBtn = document.createElement('button');
+            insertBtn.className = 'arg-insert';
+            insertBtn.textContent = '+';
+            insertBtn.title = 'Insert argument here';
+            insertBtn.addEventListener('click', () => {
+                currentArgs.push('');
+                updateFromArgs();
+                renderArgs();
+                const inputs = argContainer.querySelectorAll('.arg-input');
+                if (inputs.length > 0) {
+                    inputs[inputs.length - 1].focus();
+                }
+            });
+            argContainer.appendChild(insertBtn);
+        }
+        
+        // Event listeners
+        bashDisplay.addEventListener('input', updateFromBash);
+        sshDisplay.addEventListener('input', updateFromSSH);
+        
+        // Example buttons
+        const exampleButtons = document.querySelectorAll('.example-btn');
+        exampleButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const bashCmd = btn.dataset.example;
+                currentArgs = parseBashCommand(bashCmd);
+                renderArgs();
+                setHTMLContent(bashDisplay, highlightBash(currentArgs));
+                setHTMLContent(sshDisplay, highlightSSH(currentArgs));
+            });
+        });
+        
+        // Pick random example on load
+        const randomExample = exampleButtons[Math.floor(Math.random() * exampleButtons.length)];
+        const bashCmd = randomExample.dataset.example;
+        currentArgs = parseBashCommand(bashCmd);
+        renderArgs();
+        setHTMLContent(bashDisplay, highlightBash(currentArgs));
+        setHTMLContent(sshDisplay, highlightSSH(currentArgs));
+    </script>
+</body>
+</html>
